@@ -3,9 +3,9 @@ import aiosmtplib
 from email.message import EmailMessage
 
 SMTP_SERVER = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-SMTP_USE_STARTTLS = os.getenv("SMTP_STARTTLS", "true").strip().lower() in {"1", "true", "yes", "on"}
-SMTP_USE_SSL = os.getenv("SMTP_SSL", "false").strip().lower() in {"1", "true", "yes", "on"}
+SMTP_PORT = int(os.getenv("SMTP_PORT", "465")) # Changed default to 465
+SMTP_USE_STARTTLS = os.getenv("SMTP_STARTTLS", "false" if SMTP_PORT == 465 else "true").strip().lower() in {"1", "true", "yes", "on"}
+SMTP_USE_SSL = os.getenv("SMTP_SSL", "true" if SMTP_PORT == 465 else "false").strip().lower() in {"1", "true", "yes", "on"}
 SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "Tour Guardian").strip()
 
 def _smtp_user() -> str:
