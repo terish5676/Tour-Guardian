@@ -1,58 +1,41 @@
 import os
-import aiosmtplib
-from email.message import EmailMessage
+import requests # Use requests for a simple HTTP call
+import json
 
-SMTP_SERVER = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
-SMTP_PORT = int(os.getenv("SMTP_PORT", "465")) # Changed default to 465
-SMTP_USE_STARTTLS = os.getenv("SMTP_STARTTLS", "false" if SMTP_PORT == 465 else "true").strip().lower() in {"1", "true", "yes", "on"}
-SMTP_USE_SSL = os.getenv("SMTP_SSL", "true" if SMTP_PORT == 465 else "false").strip().lower() in {"1", "true", "yes", "on"}
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
 SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "Tour Guardian").strip()
-
-def _smtp_user() -> str:
-    return os.getenv("SMTP_USER", "").strip()
-
-def _smtp_password() -> str:
-    raw_password = os.getenv("SMTP_PASS", "").strip().replace(" ", "")
-    # Gmail app passwords are always 16 chars (spaces shown in UI).
-    # If a trailing typo is present, auto-trim to avoid auth failures.
-    if SMTP_SERVER == "smtp.gmail.com" and len(raw_password) > 16:
-        print("Warning: SMTP_PASS looks longer than Gmail app password; trimming to first 16 chars.")
-        return raw_password[:16]
-    return raw_password
+SMTP_USER = os.getenv("SMTP_USER", "onboarding@resend.dev").strip() # Default Resend test email
 
 async def send_email(to_email: str, subject: str, body: str, html_body: str = None):
-    smtp_user = _smtp_user()
-    smtp_pass = _smtp_password()
-
-    if not smtp_user or not smtp_pass:
-        print("Warning: SMTP_USER or SMTP_PASS not set. Email not sent.")
+    if not RESEND_API_KEY:
+        print("Warning: RESEND_API_KEY not set. Email not sent.")
         print(f"To: {to_email}\nSubject: {subject}\nBody: {body}")
         return False
-        
-    message = EmailMessage()
-    message["From"] = f"{SMTP_FROM_NAME} <{smtp_user}>"
-    message["To"] = to_email
-    message["Subject"] = subject
-    message.set_content(body)
+
+    url = "https://api.resend.com/emails"
+    headers = {
+        "Authorization": f"Bearer {RESEND_API_KEY}",
+        "Content-Type": "application/json"
+    }
+    
+    payload = {
+        "from": f"{SMTP_FROM_NAME} <{SMTP_USER}>",
+        "to": [to_email],
+        "subject": subject,
+        "text": body,
+    }
     
     if html_body:
-        message.add_alternative(html_body, subtype='html')
-    
+        payload["html"] = html_body
+
     try:
-        await aiosmtplib.send(
-            message,
-            hostname=SMTP_SERVER,
-            port=SMTP_PORT,
-            start_tls=SMTP_USE_STARTTLS,
-            use_tls=SMTP_USE_SSL,
-            username=smtp_user,
-            password=smtp_pass,
-        )
-        return True
+        # We use a simple post request for Resend
+        response = requests.post(url, headers=headers, data=json.dumps(payload), timeout=10)
+        if response.status_code in [200, 201]:
+            return True
+        else:
+            print(f"Resend Error ({response.status_code}): {response.text}")
+            return False
     except Exception as e:
-        print(
-            "Error sending email "
-            f"(host={SMTP_SERVER}, port={SMTP_PORT}, starttls={SMTP_USE_STARTTLS}, ssl={SMTP_USE_SSL}, "
-            f"user_set={bool(smtp_user)}, pass_len={len(smtp_pass)}): {e}"
-        )
+        print(f"Error sending email via Resend: {e}")
         return False

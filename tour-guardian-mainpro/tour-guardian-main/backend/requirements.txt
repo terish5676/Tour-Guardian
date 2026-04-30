@@ -3,6 +3,7 @@ uvicorn
 motor
 pydantic
 python-dotenv
-aiosmtplib
+requests
 dnspython
 email-validator
+pydantic[email]
